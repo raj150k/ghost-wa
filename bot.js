@@ -19,14 +19,14 @@ const logger = require('pino')({ level: 'silent' });
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 const EMERGENCY_CONTACT = '01984698728';
 const FACEBOOK_URL = 'https://facebook.com/raj150k';
-const TELEGRAM_URL = 'https://t.me/raj150k';
+const INSTAGRAM_URL = 'https://www.instagram.com/raj.150k?avpt=MTVxMmZ4NWdpb3h1OQ==';
 
 let PHONE = (process.env.PHONE || EMERGENCY_CONTACT).replace(/\D/g, '');
 if (/^01\d{9}$/.test(PHONE)) PHONE = '88' + PHONE;
 
 const IDLE_MS = 5 * 60_000;
 const REPLY_WINDOW_MS = 30 * 60_000;
-const MAX_REPLIES = 2;
+const MAX_REPLIES = 1;
 const DELETE_AFTER_MS = 5 * 60_000;
 
 // ================= State =================
@@ -242,15 +242,16 @@ But don't worry — your message has been forwarded successfully ✅
 ⚡ Assistant : Ghost Hunter
 📞 Emergency Contact : ${EMERGENCY_CONTACT}
 
+⚠️ NOTICE: This message will be automatically deleted after 5 minutes. ⏳
 ✨ Thank you for messaging ✨`;
 
     let sent;
 
     try {
         const buttons = [
-            ['📘 Facebook', FACEBOOK_URL],
-            ['✈️ Telegram', TELEGRAM_URL]
-        ].map(([label, url]) => ({
+    ['📘 Facebook', FACEBOOK_URL],
+    ['📸 Instagram', INSTAGRAM_URL]
+    ].map(([label, url]) => ({
             name: 'cta_url',
             buttonParamsJson: JSON.stringify({
                 display_text: label,
@@ -296,8 +297,8 @@ But don't worry — your message has been forwarded successfully ✅
     } catch (error) {
         console.warn('Button send failed:', errorText(error));
         sent = await sendBotMessage(s, jid, {
-            text: text + `\n\n━━━━━━━━━━━━━━\n📘 Facebook : ${FACEBOOK_URL}\n✈️ Telegram : ${TELEGRAM_URL}\n📞 Emergency : ${EMERGENCY_CONTACT}`
-        });
+        text: text + `\n\n━━━━━━━━━━━━━━\n📘 Facebook : ${FACEBOOK_URL}\n📸 Instagram : ${INSTAGRAM_URL}\n📞 Emergency : ${EMERGENCY_CONTACT}`
+    });
     }
 
     await setUnavailable(s);
