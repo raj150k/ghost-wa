@@ -74,7 +74,6 @@ async function useMongoAuthState(collection) {
     const saved = await collection.findOne({ _id: 'creds' });
     const creds = saved ? decode(saved.value) : initAuthCreds();
 
-    // একই সেশনের লেখাগুলো ক্রমানুসারে হবে।
     let pending = Promise.resolve();
 
     function queue(work) {
@@ -147,7 +146,6 @@ async function useMongoAuthState(collection) {
 
         flush: () => pending,
 
-        // এই collection শুধু এই বটের WhatsApp সেশনের জন্য।
         clear: () => queue(() => collection.deleteMany({}))
     };
 }
@@ -164,7 +162,6 @@ async function getAuth() {
         const collection = client.db('ghostbot').collection('session');
         const auth = await useMongoAuthState(collection);
 
-        // ডাটাবেসে পড়া সফল হওয়ার পরই collection মনে রাখবে।
         authCollection = collection;
         console.log('MongoDB connected ✅');
         return auth;
@@ -182,7 +179,6 @@ function rememberBotMessage(id) {
 }
 
 async function sendBotMessage(s, jid, content) {
-    // পাঠানোর আগেই ID মনে রাখে, যাতে নিজের মেসেজকে activity না ধরে।
     const messageId = '3EB0' + randomBytes(9).toString('hex').toUpperCase();
     rememberBotMessage(messageId);
 
@@ -249,9 +245,9 @@ But don't worry — your message has been forwarded successfully ✅
 
     try {
         const buttons = [
-    ['📘 Facebook', FACEBOOK_URL],
-    ['📸 Instagram', INSTAGRAM_URL]
-    ].map(([label, url]) => ({
+            ['📘 Facebook', FACEBOOK_URL],
+            ['📸 Instagram', INSTAGRAM_URL]
+        ].map(([label, url]) => ({
             name: 'cta_url',
             buttonParamsJson: JSON.stringify({
                 display_text: label,
@@ -297,8 +293,8 @@ But don't worry — your message has been forwarded successfully ✅
     } catch (error) {
         console.warn('Button send failed:', errorText(error));
         sent = await sendBotMessage(s, jid, {
-        text: text + `\n\n━━━━━━━━━━━━━━\n📘 Facebook : ${FACEBOOK_URL}\n📸 Instagram : ${INSTAGRAM_URL}\n📞 Emergency : ${EMERGENCY_CONTACT}`
-    });
+            text: text + `\n\n━━━━━━━━━━━━━━\n📘 Facebook : ${FACEBOOK_URL}\n📸 Instagram : ${INSTAGRAM_URL}\n📞 Emergency : ${EMERGENCY_CONTACT}`
+        });
     }
 
     await setUnavailable(s);
@@ -328,7 +324,6 @@ async function handleMessages(s, { messages = [], type }) {
         if (key.fromMe) {
             if (botMessageIds.has(key.id)) continue;
 
-            // শুধু সাম্প্রতিক আসল মেসেজ activity হিসেবে গুনবে।
             const now = Date.now();
             const sentAt = Number(msg.messageTimestamp?.toString() || 0) * 1000;
 
@@ -352,7 +347,6 @@ async function handleMessages(s, { messages = [], type }) {
 
         if (limit.count >= MAX_REPLIES) continue;
 
-        // পাঠানোর আগেই স্লট রাখে, একসাথে মেসেজ এলেও সীমা ছাড়াবে না।
         limit.count++;
 
         try {
@@ -430,11 +424,24 @@ async function start() {
                     return;
                 }
 
-                if (status === DisconnectReason.loggedOut) {
-                    console.warn('WhatsApp logged out — নতুন করে লিংক করতে হবে।');
+                const invalidSessionStatuses = new Set([
+                    DisconnectReason.loggedOut,
+                    DisconnectReason.badSession,
+                    DisconnectReason.multideviceMismatch,
+                    401,
+                    403,
+                    405,
+                    411,
+                    500
+                ]);
+
+                if (invalidSessionStatuses.has(status)) {
+                    console.warn(`WhatsApp session invalid (${status}) — session clear করে নতুন pairing code আনা হচ্ছে।`);
 
                     try {
                         await auth.clear();
+                        await auth.flush();
+                        console.log('Old WhatsApp session cleared ✅');
                     } catch (error) {
                         console.error('Session reset error:', errorText(error));
                     }
@@ -455,7 +462,6 @@ async function start() {
                 return;
             }
 
-            // WhatsApp pairing-এর জন্য প্রস্তুত হলেই কোড চায়।
             if (qr && !auth.state.creds.registered && !pairingRequested) {
                 pairingRequested = true;
 
@@ -494,4 +500,4 @@ if (!/^mongodb(?:\+srv)?:\/\//.test(MONGODB_URI) ||
     console.error('Setup error: PHONE-এ কান্ট্রি কোডসহ WhatsApp নম্বর দাও, + ছাড়া।');
 } else {
     void start();
-                     }
+                            }
