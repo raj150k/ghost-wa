@@ -1,8 +1,7 @@
-
 const {
     default: makeWASocket,
     DisconnectReason,
-    fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion,
     generateWAMessageFromContent,
     normalizeMessageContent,
     makeCacheableSignalKeyStore,
@@ -23,7 +22,10 @@ const FACEBOOK_URL = 'https://facebook.com/raj150k';
 const INSTAGRAM_URL = 'https://www.instagram.com/raj.150k?avpt=MTVxMmZ4NWdpb3h1OQ==';
 
 let PHONE = (process.env.PHONE || EMERGENCY_CONTACT).replace(/\D/g, '');
-if (/^01\d{9}$/.test(PHONE)) PHONE = '88' + PHONE;
+
+if (/^01\d{9}$/.test(PHONE)) {
+    PHONE = '88' + PHONE;
+}
 
 const IDLE_MS = 5 * 60_000;
 const REPLY_WINDOW_MS = 30 * 60_000;
@@ -48,7 +50,7 @@ function errorText(error) {
         .replace(/mongodb(?:\+srv)?:\/\/[^\r\n]*/gi, '[MongoDB URI hidden]');
 }
 
-// ================= Render status page =================
+// ================= Render Status =================
 const app = express();
 
 app.get('/', (_, res) => {
@@ -60,9 +62,11 @@ app.get('/', (_, res) => {
             ? 'OFFLINE 💤 (auto-reply ON)'
             : 'ONLINE 🟢 (auto-reply OFF)';
 
-    res.set('Cache-Control', 'no-store').type('text/plain').send(
-        `Ghost Hunter alive ✅\nWhatsApp: ${connection}\nMode: ${mode}\n`
-    );
+    res.set('Cache-Control', 'no-store')
+        .type('text/plain')
+        .send(
+            `Ghost Hunter alive ✅\nWhatsApp: ${connection}\nMode: ${mode}\n`
+        );
 });
 
 const port = Number(process.env.PORT) || 3000;
@@ -71,7 +75,7 @@ app.listen(port, '0.0.0.0', () => {
     console.log(`Server started on port ${port}`);
 });
 
-// ================= MongoDB session =================
+// ================= MongoDB Auth =================
 async function useMongoAuthState(collection) {
     const encode = value => JSON.stringify(value, BufferJSON.replacer);
     const decode = value => JSON.parse(value, BufferJSON.reviver);
@@ -90,6 +94,7 @@ async function useMongoAuthState(collection) {
     return {
         state: {
             creds,
+
             keys: {
                 async get(type, ids) {
                     if (!ids.length) return {};
@@ -97,7 +102,9 @@ async function useMongoAuthState(collection) {
                     await pending;
 
                     const docs = await collection.find({
-                        _id: { $in: ids.map(id => `${type}-${id}`) }
+                        _id: {
+                            $in: ids.map(id => `${type}-${id}`)
+                        }
                     }).toArray();
 
                     const values = new Map(
@@ -106,7 +113,10 @@ async function useMongoAuthState(collection) {
 
                     return Object.fromEntries(ids.map(id => {
                         const stored = values.get(`${type}-${id}`);
-                        let value = stored == null ? null : decode(stored);
+
+                        let value = stored == null
+                            ? null
+                            : decode(stored);
 
                         if (type === 'app-state-sync-key' && value) {
                             value = proto.Message.AppStateSyncKeyData.fromObject(value);
@@ -126,7 +136,9 @@ async function useMongoAuthState(collection) {
 
                                 if (value == null) {
                                     operations.push({
-                                        deleteOne: { filter: { _id } }
+                                        deleteOne: {
+                                            filter: { _id }
+                                        }
                                     });
                                 } else {
                                     operations.push({
@@ -151,11 +163,16 @@ async function useMongoAuthState(collection) {
             }
         },
 
-        saveCreds: () => queue(() => collection.replaceOne(
-            { _id: 'creds' },
-            { _id: 'creds', value: encode(creds) },
-            { upsert: true }
-        )),
+        saveCreds: () => queue(() =>
+            collection.replaceOne(
+                { _id: 'creds' },
+                {
+                    _id: 'creds',
+                    value: encode(creds)
+                },
+                { upsert: true }
+            )
+        ),
 
         flush: () => pending,
 
@@ -189,7 +206,7 @@ async function getAuth() {
     }
 }
 
-// ================= Message helpers =================
+// ================= Message Helpers =================
 function rememberBotMessage(id) {
     if (!id || botMessageIds.has(id)) return;
 
@@ -201,11 +218,14 @@ function rememberBotMessage(id) {
 }
 
 async function sendBotMessage(s, jid, content) {
-    const messageId = '3EB0' + randomBytes(9).toString('hex').toUpperCase();
+    const messageId =
+        '3EB0' + randomBytes(9).toString('hex').toUpperCase();
 
     rememberBotMessage(messageId);
 
-    const sent = await s.sendMessage(jid, content, { messageId });
+    const sent = await s.sendMessage(jid, content, {
+        messageId
+    });
 
     rememberBotMessage(sent?.key?.id);
 
@@ -264,8 +284,11 @@ function extractNumber(key) {
     return '';
 }
 
+// ================= Auto Reply =================
 async function sendReplyWithButtons(s, jid, name, number) {
-    const numberLine = number ? `🌐 Number : +${number}\n\n` : '';
+    const numberLine = number
+        ? `🌐 Number : +${number}\n\n`
+        : '';
 
     const text = `Hey ${name} 🌸
 
@@ -309,17 +332,23 @@ But don't worry — your message has been forwarded successfully ✅
                         deviceListMetadata: {},
                         deviceListMetadataVersion: 2
                     },
+
                     interactiveMessage:
                         proto.Message.InteractiveMessage.fromObject({
                             header: {
                                 title: '',
                                 hasMediaAttachment: false
                             },
+
                             body: { text },
+
                             footer: {
                                 text: '👇 Tap a button below 👇'
                             },
-                            nativeFlowMessage: { buttons }
+
+                            nativeFlowMessage: {
+                                buttons
+                            }
                         })
                 }
             }
@@ -331,15 +360,18 @@ But don't worry — your message has been forwarded successfully ✅
 
         await s.relayMessage(jid, sent.message, {
             messageId: sent.key.id,
+
             additionalNodes: [{
                 tag: 'biz',
                 attrs: {},
+
                 content: [{
                     tag: 'interactive',
                     attrs: {
                         type: 'native_flow',
                         v: '1'
                     },
+
                     content: [{
                         tag: 'native_flow',
                         attrs: {
@@ -352,7 +384,10 @@ But don't worry — your message has been forwarded successfully ✅
         });
 
     } catch (error) {
-        console.warn('Button send failed:', errorText(error));
+        console.warn(
+            'Button send failed:',
+            errorText(error)
+        );
 
         sent = await sendBotMessage(s, jid, {
             text: text +
@@ -365,20 +400,28 @@ But don't worry — your message has been forwarded successfully ✅
     return sent;
 }
 
+// ================= Delete Reply =================
 async function deleteBotReply(jid, key) {
     const s = sock;
 
     if (!s || !connected || !key?.id) return;
 
     try {
-        await sendBotMessage(s, jid, { delete: key });
+        await sendBotMessage(s, jid, {
+            delete: key
+        });
+
         await setUnavailable(s);
+
     } catch (error) {
-        console.warn('Delete failed:', errorText(error));
+        console.warn(
+            'Delete failed:',
+            errorText(error)
+        );
     }
 }
 
-// ================= Incoming messages =================
+// ================= Incoming Messages =================
 async function handleMessages(s, { messages = [], type }) {
     for (const msg of messages) {
         if (sock !== s || !connected) return;
@@ -418,7 +461,11 @@ async function handleMessages(s, { messages = [], type }) {
         let limit = replyLimits.get(jid);
 
         if (!limit || now - limit.since >= REPLY_WINDOW_MS) {
-            limit = { since: now, count: 0 };
+            limit = {
+                since: now,
+                count: 0
+            };
+
             replyLimits.set(jid, limit);
         }
 
@@ -448,12 +495,15 @@ async function handleMessages(s, { messages = [], type }) {
         } catch (error) {
             limit.count--;
 
-            console.error('Reply failed:', errorText(error));
+            console.error(
+                'Reply failed:',
+                errorText(error)
+            );
         }
     }
 }
 
-// ================= WhatsApp connection =================
+// ================= Reconnection =================
 function retryIn(ms) {
     if (retryTimer) return;
 
@@ -463,11 +513,29 @@ function retryIn(ms) {
     }, ms);
 }
 
+// ================= WhatsApp Connection =================
 async function start() {
     try {
         const auth = await getAuth();
 
-        const { version } = await fetchLatestBaileysVersion();
+        // Get LIVE WhatsApp Web Version
+        console.log('Fetching live WhatsApp Web version...');
+
+        const waVersion = await fetchLatestWaWebVersion();
+
+        if (!waVersion?.isLatest || !waVersion.version) {
+            throw new Error(
+                'Could not fetch live WhatsApp Web version: ' +
+                errorText(waVersion?.error || 'Unknown version error')
+            );
+        }
+
+        const version = waVersion.version;
+
+        console.log(
+            'Using WhatsApp Web Version:',
+            version.join('.')
+        );
 
         const s = makeWASocket({
             version,
@@ -475,6 +543,7 @@ async function start() {
 
             auth: {
                 creds: auth.state.creds,
+
                 keys: makeCacheableSignalKeyStore(
                     auth.state.keys,
                     logger
@@ -485,7 +554,11 @@ async function start() {
             emitOwnEvents: false,
             markOnlineOnConnect: false,
 
-            browser: ['Ubuntu', 'Chrome', '20.0.04']
+            browser: [
+                'Ubuntu',
+                'Chrome',
+                '20.0.04'
+            ]
         });
 
         sock = s;
@@ -493,6 +566,7 @@ async function start() {
         let pairingRequested = false;
         let pairingInProgress = false;
 
+        // ================= Save Credentials =================
         s.ev.on('creds.update', update => {
             if (sock !== s) return;
 
@@ -514,6 +588,7 @@ async function start() {
         }) => {
             if (sock !== s) return;
 
+            // Connection Closed
             if (connection === 'close') {
                 connected = false;
                 sock = null;
@@ -528,34 +603,35 @@ async function start() {
                 const status =
                     lastDisconnect?.error?.output?.statusCode;
 
+                // Do not delete session for 405
                 if (status === DisconnectReason.connectionReplaced) {
                     console.warn(
                         'Connection replaced — একই সেশন দিয়ে একটাই বট চালাও।'
                     );
+
                     return;
                 }
 
+                // Only genuinely invalid sessions are cleared
                 const invalidSessionStatuses = new Set([
                     DisconnectReason.loggedOut,
                     DisconnectReason.badSession,
                     DisconnectReason.multideviceMismatch,
-                    401,
-                    403,
-                    405,
-                    411,
-                    500
+                    401
                 ]);
 
                 if (invalidSessionStatuses.has(status)) {
                     console.warn(
-                        `WhatsApp session invalid (${status}) — session clear করে নতুন pairing code আনা হচ্ছে।`
+                        `Invalid WhatsApp session (${status}).`
                     );
 
                     try {
                         await auth.clear();
                         await auth.flush();
 
-                        console.log('Old WhatsApp session cleared ✅');
+                        console.log(
+                            'Old WhatsApp session cleared ✅'
+                        );
 
                     } catch (error) {
                         console.error(
@@ -568,9 +644,15 @@ async function start() {
                     return;
                 }
 
-                console.log(
-                    `Reconnecting... (${status ?? 'unknown'})`
-                );
+                if (status === 405) {
+                    console.warn(
+                        'WhatsApp rejected connection (405). Retrying with LIVE version...'
+                    );
+                } else {
+                    console.log(
+                        `Reconnecting... (${status ?? 'unknown'})`
+                    );
+                }
 
                 retryIn(
                     status === DisconnectReason.restartRequired
@@ -581,6 +663,7 @@ async function start() {
                 return;
             }
 
+            // Connection Open
             if (connection === 'open') {
                 connected = true;
 
@@ -589,25 +672,23 @@ async function start() {
                     pairingTimer = null;
                 }
 
-                console.log('Ghost Hunter Running... ✅');
+                console.log(
+                    'Ghost Hunter Running... ✅'
+                );
 
                 await setUnavailable(s);
 
                 return;
             }
 
-            // ================= Pairing Code FIX =================
+            // ================= Pairing Code =================
             if (
+                qr &&
                 !auth.state.creds.registered &&
                 !pairingRequested &&
-                !pairingInProgress &&
-                (qr || connection === 'connecting')
+                !pairingInProgress
             ) {
                 pairingInProgress = true;
-
-                if (pairingTimer) {
-                    clearTimeout(pairingTimer);
-                }
 
                 pairingTimer = setTimeout(async () => {
                     pairingTimer = null;
@@ -622,13 +703,19 @@ async function start() {
                     }
 
                     try {
-                        console.log('Requesting WhatsApp Pairing Code...');
+                        console.log(
+                            'Requesting WhatsApp Pairing Code...'
+                        );
 
-                        const code = await s.requestPairingCode(PHONE);
+                        const code =
+                            await s.requestPairingCode(PHONE);
 
                         if (sock === s && !connected) {
                             console.log('\n================================');
-                            console.log('WHATSAPP PAIRING CODE:', code);
+                            console.log(
+                                'WHATSAPP PAIRING CODE:',
+                                code
+                            );
                             console.log('================================\n');
 
                             pairingRequested = true;
@@ -650,7 +737,7 @@ async function start() {
             }
         });
 
-        // ================= Messages =================
+        // ================= Message Listener =================
         s.ev.on('messages.upsert', update => {
             void handleMessages(s, update).catch(error => {
                 console.error(
@@ -661,7 +748,10 @@ async function start() {
         });
 
     } catch (error) {
-        console.error('Start error:', errorText(error));
+        console.error(
+            'Start error:',
+            errorText(error)
+        );
 
         retryIn(15_000);
     }
