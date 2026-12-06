@@ -462,18 +462,23 @@ async function start() {
                 return;
             }
 
-            if (qr && !auth.state.creds.registered && !pairingRequested) {
-                pairingRequested = true;
-
-                try {
-                    const code = await s.requestPairingCode(PHONE);
-                    if (sock === s && !connected) console.log('PAIRING CODE:', code);
-                } catch (error) {
-                    pairingRequested = false;
-                    console.error('Pairing error:', errorText(error));
-                }
-            }
-        });
+            if (qr && !auth.state.creds.registered) {
+            console.log('WhatsApp registration QR event received.');
+  
+            if (!pairingRequested) {
+            pairingRequested = true;
+  
+            try {
+            const code = await s.requestPairingCode(PHONE);
+            if (sock === s && !connected) {
+                console.log('PAIRING CODE:', code);
+           }
+           } catch (error) {
+            pairingRequested = false;
+            console.error('Pairing error:', errorText(error));
+         }
+     }
+} 
 
         s.ev.on('messages.upsert', update => {
             void handleMessages(s, update).catch(error => {
@@ -482,7 +487,7 @@ async function start() {
         });
     } catch (error) {
         console.error('Start error:', errorText(error));
-        retryIn(15_000);
+        retryIn(45_000);
     }
 }
 
