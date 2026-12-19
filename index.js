@@ -35,7 +35,7 @@ if (/^01\d{9}$/.test(PHONE)) {
 
 const IDLE_MS = 5 * 60_000;
 const REPLY_WINDOW_MS = 30 * 60_000;
-const MAX_REPLIES = 1;
+const MAX_REPLIES = 2;
 const DELETE_AFTER_MS = 5 * 60_000;
 
 // ================= STATE =================
@@ -432,16 +432,9 @@ async function sendReplyWithButtons(s, jid, name, number) {
 
 ${numberLine}Welcome to RA J Personal Assistant With Ghost Hunter 🤖
 
-📩 Your message has been received successfully.
+⚠️ Boss is no longer using this WhatsApp account.
 
-Boss is currently offline or busy 💤
-But don't worry — your message has been forwarded successfully ✅
-
-💬 As soon as Boss comes online, you'll get a reply.
-
-⏳ Please wait patiently...
-
-😎 My Boss : RA J
+   My Boss : RA J
 ⚡ Assistant : Ghost Hunter
 📞 Emergency Contact : ${EMERGENCY_CONTACT}
 
