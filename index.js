@@ -1,14 +1,12 @@
-
 const {
     default: makeWASocket,
     DisconnectReason,
     fetchLatestWaWebVersion,
-    generateWAMessageFromContent,
-    normalizeMessageContent,
     makeCacheableSignalKeyStore,
     initAuthCreds,
     BufferJSON,
-    proto
+    proto,
+    normalizeMessageContent
 } = require('@whiskeysockets/baileys');
 
 const { MongoClient } = require('mongodb');
@@ -21,11 +19,6 @@ const logger = require('pino')({ level: 'silent' });
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 
 const EMERGENCY_CONTACT = '01984698728';
-
-const FACEBOOK_URL = 'https://facebook.com/raj150k';
-
-const INSTAGRAM_URL =
-    'https://www.instagram.com/raj.150k?avpt=MTVxMmZ4NWdpb3h1OQ==';
 
 let PHONE = (process.env.PHONE || EMERGENCY_CONTACT).replace(/\D/g, '');
 
@@ -106,9 +99,6 @@ async function getWhatsAppVersion() {
             errorText(error)
         );
     }
-
-    // Use the bundled version supplied by Baileys.
-    // Do not repeatedly request the live endpoint.
 
     console.warn(
         'Using Baileys bundled WhatsApp version.'
@@ -441,104 +431,9 @@ ${numberLine}Welcome to RA J Personal Assistant With Ghost Hunter 🤖
 ⚠️ NOTICE: This message will be automatically deleted after 5 minutes. ⏳
 ✨ Thank you for messaging ✨`;
 
-    let sent;
-
-    try {
-
-        const buttons = [
-            ['📘 Facebook', FACEBOOK_URL],
-            ['📸 Instagram', INSTAGRAM_URL]
-        ].map(([label, url]) => ({
-
-            name: 'cta_url',
-
-            buttonParamsJson: JSON.stringify({
-                display_text: label,
-                url,
-                merchant_url: url
-            })
-        }));
-
-        sent = generateWAMessageFromContent(jid, {
-
-            viewOnceMessage: {
-
-                message: {
-
-                    messageContextInfo: {
-                        deviceListMetadata: {},
-                        deviceListMetadataVersion: 2
-                    },
-
-                    interactiveMessage:
-                        proto.Message.InteractiveMessage.fromObject({
-
-                            header: {
-                                title: '',
-                                hasMediaAttachment: false
-                            },
-
-                            body: { text },
-
-                            footer: {
-                                text: '👇 Tap a button below 👇'
-                            },
-
-                            nativeFlowMessage: {
-                                buttons
-                            }
-                        })
-                }
-            }
-
-        }, {
-            userJid: s.user.id
-        });
-
-        rememberBotMessage(sent.key.id);
-
-        await s.relayMessage(
-            jid,
-            sent.message,
-            {
-                messageId: sent.key.id,
-
-                additionalNodes: [{
-                    tag: 'biz',
-                    attrs: {},
-
-                    content: [{
-                        tag: 'interactive',
-                        attrs: {
-                            type: 'native_flow',
-                            v: '1'
-                        },
-
-                        content: [{
-                            tag: 'native_flow',
-                            attrs: {
-                                v: '9',
-                                name: 'mixed'
-                            }
-                        }]
-                    }]
-                }]
-            }
-        );
-
-    } catch (error) {
-
-        console.warn(
-            'Button send failed:',
-            errorText(error)
-        );
-
-        sent = await sendBotMessage(s, jid, {
-            text:
-                text +
-                `\n\n━━━━━━━━━━━━━━\n📘 Facebook : ${FACEBOOK_URL}\n📸 Instagram : ${INSTAGRAM_URL}\n📞 Emergency : ${EMERGENCY_CONTACT}`
-        });
-    }
+    const sent = await sendBotMessage(s, jid, {
+        text
+    });
 
     await setUnavailable(s);
 
@@ -729,9 +624,6 @@ async function start() {
             ]
         };
 
-        // Only pass a confirmed live version.
-        // Otherwise Baileys uses its bundled default.
-
         if (version) {
             socketOptions.version = version;
         }
@@ -770,8 +662,6 @@ async function start() {
 
             if (sock !== s) return;
 
-            // CONNECTION CLOSED
-
             if (connection === 'close') {
 
                 connected = false;
@@ -797,8 +687,6 @@ async function start() {
 
                     return;
                 }
-
-                // Only clear genuinely invalid sessions.
 
                 const invalidSessionStatuses = new Set([
                     DisconnectReason.loggedOut,
@@ -872,8 +760,6 @@ async function start() {
 
                 return;
             }
-
-            // CONNECTION OPEN
 
             if (connection === 'open') {
 
